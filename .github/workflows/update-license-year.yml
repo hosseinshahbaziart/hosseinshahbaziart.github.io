@@ -1,0 +1,74 @@
+name: Update MIT License Copyright Year
+
+on:
+  schedule:
+    - cron: "15 0 1 1 *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-license:
+    name: Update License Copyright Year
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update copyright year
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from datetime import datetime
+          from pathlib import Path
+          import re
+
+          license_file = Path("LICENSE")
+
+          if not license_file.exists():
+              raise SystemExit("LICENSE file not found.")
+
+          content = license_file.read_text(encoding="utf-8")
+          current_year = datetime.now().year
+
+          updated, count = re.subn(
+              r"Copyright \(c\) \d{4} Hossein Shahbazi",
+              f"Copyright (c) {current_year} Hossein Shahbazi",
+              content,
+              count=1
+          )
+
+          if count != 1:
+              raise SystemExit(
+                  "Expected copyright line was not found."
+              )
+
+          if updated != content:
+              license_file.write_text(
+                  updated,
+                  encoding="utf-8"
+              )
+              print(f"Copyright year updated to {current_year}.")
+          else:
+              print("Copyright year is already up to date.")
+
+      - name: Commit and push changes
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add LICENSE
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore: update MIT license copyright year"
+          git push origin HEAD:main
